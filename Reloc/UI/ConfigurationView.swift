@@ -39,6 +39,38 @@ struct ConfigurationView: View {
                         }
                     }
 
+                    Picker(selection: $viewModel.injectionBackend) {
+                        ForEach(InjectionBackend.allCases) { backend in
+                            Text(backend.title).tag(backend)
+                        }
+                    } label: {
+                        Label {
+                            Text(L10n.tr("settings.backend.title"))
+                        } icon: {
+                            SettingsIconBadge(systemName: "antenna.radiowaves.left.and.right", color: RelocTheme.accent)
+                        }
+                    }
+                    .disabled(viewModel.snapshot.isRunning)
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(viewModel.injectionBackend.detail)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        HStack(spacing: 6) {
+                            Image(systemName: viewModel.isInjectionReady ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                                .foregroundStyle(viewModel.isInjectionReady ? RelocTheme.emerald : RelocTheme.amber)
+                            Text(viewModel.injectionBackend == .mfiAccessory
+                                 ? (viewModel.isMFiSignerReady
+                                    ? L10n.tr("settings.backend.mfi.available")
+                                    : L10n.tr("settings.backend.mfi.unavailable"))
+                                 : (viewModel.isSystemSimulationAvailable
+                                    ? L10n.tr("settings.backend.simulation.available")
+                                    : L10n.tr("settings.backend.simulation.unavailable")))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
                     Toggle(isOn: $viewModel.gcj02CorrectionEnabled) {
                         Label {
                             Text(L10n.tr("settings.gcj02"))

@@ -18,6 +18,21 @@
 
 ---
 
+## Fork Changes: Fully Software-Based, No MFi Required
+
+This fork builds on [Reukix/Reloc](https://github.com/Reukix/Reloc) and adds a **fully software-based** location injection backend.
+
+- **No MFi-v3 credentials**, no external GPS accessory, and no computer connection at runtime.
+- Uses CoreLocation's private `CLSimulationManager` and the `com.apple.locationd.simulation` entitlement to inject simulated locations into `locationd`.
+- Settings now lets you switch between **System Simulation** and **MFi Accessory**; System Simulation is the default and the original MFi/iAP2 path is preserved.
+- Trajectory, joystick, GPX, favorites, and Shortcuts remain unchanged.
+
+> **Requirement:** System Simulation must be installed via **TrollStore** with `com.apple.locationd.simulation` and `platform-application` in the code signature; normal Apple signing/AltStore will not grant them. MFi Accessory mode still requires valid MFi-v3 credentials.
+
+> **Note:** This fork relies on private APIs and forged entitlements. Use it only on your own test device; do not redistribute it or use it for attendance fraud, risk-control evasion, or other prohibited purposes.
+
+---
+
 ## Project Status
 
 > [!NOTE]
@@ -149,6 +164,8 @@ Reloc provides 4 native iOS **Apple Shortcuts (App Intents)**, all supporting an
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
 
 The project is written in pure Swift + Objective-C with no Rust toolchain or external bridge libraries required.
+
+> **Fork note:** System Simulation does not need the MFi credentials below; you can skip step 1. For a TrollStore build, sign the main binary with `ldid -S Reloc.entitlements`; normal signing will not grant `com.apple.locationd.simulation` / `platform-application`.
 
 ### 1. Prepare MFi-v3 Credentials
 

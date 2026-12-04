@@ -443,6 +443,21 @@ public final class AccessoryLocationSession {
         }
     }
 
+    /// Protocol-compatible optional-signer entry point. MFi mode still requires
+    /// a valid signer; the simulation backend ignores the signer entirely.
+    public func start(configuration: SessionConfiguration, mfiSigner: RLMFiSigner?) {
+        guard let mfiSigner else {
+            let message = L10n.tr("error.mfi_unavailable")
+            var snapshot = SessionSnapshot()
+            snapshot.isRunning = false
+            snapshot.lastError = message
+            onSnapshot(snapshot)
+            emitEvent("error", details: ["detail": message], isError: true)
+            return
+        }
+        start(configuration: configuration, mfiSigner: mfiSigner)
+    }
+
     /// Starts directly over an already-connected socket (used for loopback unit testing).
     public func start(
         socket: RLStreamSocket,
@@ -976,3 +991,5 @@ public final class AccessoryLocationSession {
         }
     }
 }
+
+extension AccessoryLocationSession: LocationInjectionSession {}

@@ -744,7 +744,9 @@ struct MapPickerView: View {
     private var statusPillTitle: String {
         switch viewModel.injectionPhase {
         case .activeConfirmed:
-            return L10n.tr("map.status.confirmed")
+            return viewModel.injectionBackend == .systemSimulation
+                ? L10n.tr("map.status.simulation.confirmed")
+                : L10n.tr("map.status.confirmed")
         case .injectingPendingLock:
             return viewModel.needsLocationServiceRefresh
                 ? L10n.format("map.status.pending_refresh", viewModel.snapshot.packetsAcknowledged)
@@ -1099,6 +1101,10 @@ struct MapPickerView: View {
                 }
                 .padding(10)
                 .background(RelocTheme.amber.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            } else if viewModel.injectionBackend == .mfiAccessory && !viewModel.isMFiSignerReady {
+                mfiMissingBanner
+            } else if viewModel.injectionBackend == .systemSimulation && !viewModel.isSystemSimulationAvailable {
+                simulationUnavailableBanner
             } else if viewModel.snapshot.isRunning {
                 liveTriggerStatusBanner
             } else if viewModel.isRestoringRealLocation {
@@ -1118,7 +1124,9 @@ struct MapPickerView: View {
                     .font(.caption)
                     .foregroundStyle(RelocTheme.crimson)
                     .lineLimit(2)
-            } else if viewModel.isInspectedLocationDistant, let distMeters = viewModel.distanceFromRealLocationMeters {
+            } else if viewModel.injectionBackend == .mfiAccessory,
+                      viewModel.isInspectedLocationDistant,
+                      let distMeters = viewModel.distanceFromRealLocationMeters {
                 distantLocationWarningBanner(distMeters)
             }
 
@@ -1197,6 +1205,50 @@ struct MapPickerView: View {
             .background(RelocTheme.amber.opacity(0.18), in: Capsule())
             .foregroundStyle(RelocTheme.amber)
             .buttonStyle(.plain)
+        }
+        .padding(9)
+        .background(RelocTheme.amber.opacity(0.11), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    /// Shown when this build does not contain the MFi-v3 certificate/private key.
+    /// Without them `canStartSession` is false and the primary CTA stays disabled,
+    /// so explain the reason instead of leaving the user with a grey button.
+    private var mfiMissingBanner: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(RelocTheme.amber)
+                .padding(.top, 1)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.tr("map.mfi.missing.title"))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+                Text(L10n.tr("map.mfi.missing.detail"))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(9)
+        .background(RelocTheme.amber.opacity(0.11), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    /// Shown when the system-simulation backend is selected but the app was not
+    /// installed with the required TrollStore entitlements.
+    private var simulationUnavailableBanner: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(RelocTheme.amber)
+                .padding(.top, 1)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.tr("map.simulation.unavailable.title"))
+                    .font(.caption.weight(.semibold))
+                Text(L10n.tr("map.simulation.unavailable.detail"))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
         }
         .padding(9)
         .background(RelocTheme.amber.opacity(0.11), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -1303,11 +1355,17 @@ struct MapPickerView: View {
                 }
                 .padding(10)
                 .background(RelocTheme.amber.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            } else if viewModel.injectionBackend == .mfiAccessory && !viewModel.isMFiSignerReady {
+                mfiMissingBanner
+            } else if viewModel.injectionBackend == .systemSimulation && !viewModel.isSystemSimulationAvailable {
+                simulationUnavailableBanner
             } else if viewModel.snapshot.isRunning {
                 liveTriggerStatusBanner
             } else if viewModel.isRestoringRealLocation {
                 restoreLocationStatusBanner
-            } else if viewModel.isInspectedLocationDistant, let distMeters = viewModel.distanceFromRealLocationMeters {
+            } else if viewModel.injectionBackend == .mfiAccessory,
+                      viewModel.isInspectedLocationDistant,
+                      let distMeters = viewModel.distanceFromRealLocationMeters {
                 distantLocationWarningBanner(distMeters)
             }
 
@@ -1790,6 +1848,10 @@ struct MapPickerView: View {
                 }
                 .padding(10)
                 .background(RelocTheme.amber.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            } else if viewModel.injectionBackend == .mfiAccessory && !viewModel.isMFiSignerReady {
+                mfiMissingBanner
+            } else if viewModel.injectionBackend == .systemSimulation && !viewModel.isSystemSimulationAvailable {
+                simulationUnavailableBanner
             } else if viewModel.snapshot.isRunning {
                 liveTriggerStatusBanner
             } else if viewModel.isRestoringRealLocation {
@@ -1809,7 +1871,8 @@ struct MapPickerView: View {
                     .font(.caption)
                     .foregroundStyle(RelocTheme.crimson)
                     .lineLimit(2)
-            } else if viewModel.isInspectedLocationDistant,
+            } else if viewModel.injectionBackend == .mfiAccessory,
+                      viewModel.isInspectedLocationDistant,
                       viewModel.plannedRoutePoints.count >= 2,
                       let distMeters = viewModel.distanceFromRealLocationMeters {
                 distantLocationWarningBanner(distMeters)
@@ -2267,7 +2330,38 @@ struct MapPickerView: View {
 
     @ViewBuilder
     private var liveTriggerStatusBanner: some View {
-        switch viewModel.injectionPhase {
+        if viewModel.injectionBackend == .systemSimulation {
+            switch viewModel.injectionPhase {
+            case .activeConfirmed:
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.seal.fill")
+                        .foregroundStyle(RelocTheme.emerald)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(L10n.tr("map.live.simulation.title"))
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(RelocTheme.emerald)
+                        Text(L10n.tr("map.live.simulation.subtitle"))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                }
+                .padding(10)
+                .background(RelocTheme.emerald.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            default:
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text(L10n.tr("map.live.simulation.pending"))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                }
+                .padding(9)
+                .background(RelocTheme.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            }
+        } else {
+            switch viewModel.injectionPhase {
         case .activeConfirmed:
             HStack(spacing: 8) {
                 Image(systemName: "checkmark.seal.fill")
@@ -2356,6 +2450,7 @@ struct MapPickerView: View {
             }
             .padding(9)
             .background(RelocTheme.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        }
         }
     }
 

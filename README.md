@@ -18,6 +18,21 @@
 
 ---
 
+## 本 Fork 的改动：完全软件模拟，不需要 MFi
+
+> 本仓库基于 [Reukix/Reloc](https://github.com/Reukix/Reloc) 修改，新增了一套**完全软件模拟**的定位注入后端。
+
+- **不需要 MFi-v3 凭据**、不需要外接 GPS 配件、不需要电脑保持连接；
+- 通过 CoreLocation 私有 `CLSimulationManager` 与 `com.apple.locationd.simulation` entitlement，直接把模拟位置注入 `locationd`；
+- 设置页新增「定位注入」：可在 **系统模拟模式** 与 **MFi 外设模式** 之间切换，默认系统模拟；原 MFi/iAP2 逻辑完整保留；
+- 轨迹、摇杆、GPX、收藏、快捷指令等原有功能保持不变。
+
+> **安装前提**：系统模拟模式必须通过 **TrollStore** 安装，并在签名中写入 `com.apple.locationd.simulation`、`platform-application` 等 entitlement；普通 Apple 签名/AltStore 不包含这些权限。MFi 外设模式仍然需要有效的 MFi-v3 凭据。
+
+> **注意**：本 Fork 依赖私有 API 与伪造 entitlement，仅限个人测试设备，请勿传播或用于打卡、风控规避等违规场景。
+
+---
+
 ## 停更说明
 
 > [!NOTE]
@@ -149,6 +164,8 @@ Reloc 提供 4 项 iOS 原生 **Apple 快捷指令（App Intents）**，均支�
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen)（`brew install xcodegen`）
 
 项目采用纯 Swift + Objective-C 实现，无需 Rust 或额外桥接库。
+
+> **本 Fork 提示**：系统模拟模式不需要下面的 MFi 凭据，可以跳过第 1 步。构建 TrollStore 版本时，请用 `ldid -S Reloc.entitlements` 给主二进制写入 entitlement；普通签名不会授予 `com.apple.locationd.simulation` / `platform-application`。
 
 ### 1. 准备 MFi-v3 凭据
 

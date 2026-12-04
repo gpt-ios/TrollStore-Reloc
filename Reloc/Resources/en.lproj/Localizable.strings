@@ -321,7 +321,6 @@
 "pip.finish.stopped.message" = "Location session stopped";
 
 /* Errors */
-"error.mfi_unavailable" = "Bundled accessory authentication component is unavailable. Please reinstall the app.";
 "error.virtual.no_framework" = "Unable to load CoreAccessories on this iOS version.";
 "error.virtual.no_client" = "No compatible ACCTransportClient found on this iOS version.";
 "error.virtual.incompatible_abi" = "Incompatible virtual accessory interface: %@";
@@ -446,3 +445,22 @@
 "intent.start_coord.title" = "Start Location at Coordinates";
 "intent.start_coord.desc" = "Inject virtual GPS at custom latitude and longitude (supports WGS-84 and GCJ-02), ideal for Shortcuts and NFC automations.";
 "Locate at (${latitude}, ${longitude})" = "Locate at (${latitude}, ${longitude})";
+"error.mfi_unavailable" = "MFi-v3 credentials are missing from this build. Location injection cannot start.";
+"map.mfi.missing.title" = "MFi-v3 credentials missing";
+"map.mfi.missing.detail" = "This build does not contain an MFi certificate/private key, so iOS cannot authenticate the virtual accessory. Add certificate.p7b and identity.pk8 to the app's MFi folder, then re-sign and install the app.";
+"settings.backend.title" = "Location Injection";
+"settings.backend.mfi" = "MFi Accessory";
+"settings.backend.simulation" = "System Simulation";
+"settings.backend.mfi.detail" = "Virtual MFi accessory + iAP2/NMEA. Requires a valid certificate.p7b and identity.pk8 bundled in the app.";
+"settings.backend.simulation.detail" = "Private CLSimulationManager via TrollStore entitlements. Requires com.apple.locationd.simulation and platform-application.";
+"settings.backend.mfi.available" = "MFi credentials detected";
+"settings.backend.mfi.unavailable" = "MFi credentials not found";
+"settings.backend.simulation.available" = "System simulation entitlement active";
+"settings.backend.simulation.unavailable" = "System simulation unavailable (install via TrollStore with entitlements)";
+"error.simulation_unavailable" = "System simulation mode is unavailable: this build is missing the com.apple.locationd.simulation / platform-application entitlements, or it was not installed via TrollStore.";
+"map.simulation.unavailable.title" = "System simulation unavailable";
+"map.simulation.unavailable.detail" = "This build was not installed with the required TrollStore entitlements. Reinstall the TrollStore-signed IPA or switch back to MFi mode.";
+"map.live.simulation.title" = "System location simulation active";
+"map.live.simulation.subtitle" = "Confirmed simulated source (isSimulatedBySoftware = true). Safe to switch apps.";
+"map.live.simulation.pending" = "Injecting system location simulation…";
+"map.status.simulation.confirmed" = "System simulation active";

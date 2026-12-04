@@ -321,7 +321,6 @@
 "pip.finish.stopped.message" = "توقفت جلسة الموقع";
 
 /* Errors */
-"error.mfi_unavailable" = "مكوّن مصادقة الإكسسوار المدمج غير متاح. يرجى إعادة تثبيت التطبيق.";
 "error.virtual.no_framework" = "تعذّر تحميل CoreAccessories على إصدار iOS هذا.";
 "error.virtual.no_client" = "لم يُعثر على ACCTransportClient متوافق مع إصدار iOS هذا.";
 "error.virtual.incompatible_abi" = "واجهة الإكسسوار الافتراضي غير متوافقة: %@";
@@ -446,3 +445,22 @@
 "intent.start_coord.title" = "بدء الموقع عند الإحداثيات";
 "intent.start_coord.desc" = "حقن GPS افتراضي عند خط عرض وطول مخصصين (يدعم WGS-84 وGCJ-02)، مثالي لاختصارات وأتمتة NFC.";
 "Locate at (${latitude}, ${longitude})" = "تحديد الموقع عند (${latitude}, ${longitude})";
+"error.mfi_unavailable" = "بيانات اعتماد MFi-v3 مفقودة من هذا الإصدار، لذا لا يمكن بدء حقن الموقع.";
+"map.mfi.missing.title" = "بيانات اعتماد MFi-v3 مفقودة";
+"map.mfi.missing.detail" = "لا يحتوي هذا الإصدار على شهادة ومفتاح MFi، لذا يتعذر على iOS مصادقة الملحق الافتراضي. أضف certificate.p7b و identity.pk8 إلى مجلد MFi في التطبيق، ثم أعد التوقيع والتثبيت.";
+"settings.backend.title" = "حقن الموقع";
+"settings.backend.mfi" = "وضع ملحق MFi";
+"settings.backend.simulation" = "وضع محاكاة النظام";
+"settings.backend.mfi.detail" = "الحقن عبر ملحق MFi افتراضي + iAP2/NMEA. يتطلب تضمين certificate.p7b و identity.pk8 صالحين في التطبيق.";
+"settings.backend.simulation.detail" = "استدعاء CLSimulationManager الخاص عبر TrollStore entitlement. يتطلب com.apple.locationd.simulation و platform-application.";
+"settings.backend.mfi.available" = "تم العثور على بيانات اعتماد MFi";
+"settings.backend.mfi.unavailable" = "لم يتم العثور على بيانات اعتماد MFi";
+"settings.backend.simulation.available" = "إذن محاكاة النظام مفعّل";
+"settings.backend.simulation.unavailable" = "محاكاة النظام غير متاحة (ثبّت عبر TrollStore مع entitlement)";
+"error.simulation_unavailable" = "وضع محاكاة النظام غير متاح: هذا الإصدار يفتقد com.apple.locationd.simulation / platform-application entitlement، أو لم يُثبَّت عبر TrollStore.";
+"map.simulation.unavailable.title" = "محاكاة النظام غير متاحة";
+"map.simulation.unavailable.detail" = "هذا الإصدار لا يحتوي على entitlement المطلوب من TrollStore. أعد تثبيت نسخة TrollStore الموقعة أو ارجع إلى وضع MFi.";
+"map.live.simulation.title" = "محاكاة موقع النظام مفعّلة";
+"map.live.simulation.subtitle" = "تم تأكيد مصدر المحاكاة (isSimulatedBySoftware = true). يمكنك التبديل إلى تطبيقات أخرى.";
+"map.live.simulation.pending" = "جارٍ حقن محاكاة موقع النظام…";
+"map.status.simulation.confirmed" = "محاكاة النظام مفعّلة";

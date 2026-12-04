@@ -9,6 +9,7 @@ private let systemLocationServicesPrefsURL = URL(string: "prefs:root=Privacy&pat
 
 public enum RelocIntentError: Swift.Error, CustomLocalizedStringResourceConvertible {
     case mfiUnavailable
+    case simulationUnavailable
     case locationPermissionDenied
     case invalidCoordinate
     case routeNotFound
@@ -18,6 +19,8 @@ public enum RelocIntentError: Swift.Error, CustomLocalizedStringResourceConverti
         switch self {
         case .mfiUnavailable:
             return "error.mfi_unavailable"
+        case .simulationUnavailable:
+            return "error.simulation_unavailable"
         case .locationPermissionDenied:
             return "intent.error.permission_denied"
         case .invalidCoordinate:
@@ -215,8 +218,10 @@ public struct StartFavoriteLocationIntent: AppIntent {
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<URL> & OpensIntent {
         let vm = RelocViewModel.shared
-        guard vm.isMFiSignerReady else {
-            throw RelocIntentError.mfiUnavailable
+        guard vm.isInjectionReady else {
+            throw vm.injectionBackend == .systemSimulation
+                ? RelocIntentError.simulationUnavailable
+                : RelocIntentError.mfiUnavailable
         }
         let auth = vm.locationAuthorizationStatus
         if auth == .denied || auth == .restricted {
@@ -293,8 +298,10 @@ public struct StartSavedRouteIntent: AppIntent {
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<URL> & OpensIntent {
         let vm = RelocViewModel.shared
-        guard vm.isMFiSignerReady else {
-            throw RelocIntentError.mfiUnavailable
+        guard vm.isInjectionReady else {
+            throw vm.injectionBackend == .systemSimulation
+                ? RelocIntentError.simulationUnavailable
+                : RelocIntentError.mfiUnavailable
         }
         let auth = vm.locationAuthorizationStatus
         if auth == .denied || auth == .restricted {
@@ -384,8 +391,10 @@ public struct StartCoordinateIntent: AppIntent {
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<URL> & OpensIntent {
         let vm = RelocViewModel.shared
-        guard vm.isMFiSignerReady else {
-            throw RelocIntentError.mfiUnavailable
+        guard vm.isInjectionReady else {
+            throw vm.injectionBackend == .systemSimulation
+                ? RelocIntentError.simulationUnavailable
+                : RelocIntentError.mfiUnavailable
         }
         let auth = vm.locationAuthorizationStatus
         if auth == .denied || auth == .restricted {

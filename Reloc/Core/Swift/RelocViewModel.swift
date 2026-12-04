@@ -85,6 +85,9 @@ public final class RelocViewModel: ObservableObject {
             rebuildCachedRouteMapCoordinates()
         }
     }
+    @Published public var injectionBackend: InjectionBackend {
+        didSet { store.injectionBackend = injectionBackend }
+    }
     @Published public var refreshCountdownPreset: RefreshCountdownPreset {
         didSet { store.refreshCountdownPreset = refreshCountdownPreset }
     }
@@ -265,7 +268,7 @@ public final class RelocViewModel: ObservableObject {
     @Published public var alertMessage: String?
 
     private var mfiSigner: RLMFiSigner?
-    private var session: AccessoryLocationSession?
+    private var session: (any LocationInjectionSession)?
     private var lastKnownRealLocation: TargetLocation?
     private var lastPersistedRealLocation: TargetLocation?
     private let networkPathMonitor = NWPathMonitor()
@@ -377,6 +380,7 @@ public final class RelocViewModel: ObservableObject {
         self.appLanguage = store.appLanguage
         self.mapStyle = store.mapStyle
         self.mapSource = store.mapSource
+        self.injectionBackend = store.injectionBackend
         self.refreshCountdownPreset = store.refreshCountdownPreset
         self.targetLocation = store.lastTargetLocation
         let initialPreset = store.routePreset
@@ -415,6 +419,7 @@ public final class RelocViewModel: ObservableObject {
                 let wasSatisfied = self.lastNetworkSatisfied
                 self.lastNetworkSatisfied = satisfied
                 if wasSatisfied == true && !satisfied,
+                   self.injectionBackend == .mfiAccessory,
                    self.snapshot.isRunning,
                    !self.isAccessoryLocationConfirmed,
                    !self.isLocationRefreshGuideActive {
@@ -675,11 +680,25 @@ public final class RelocViewModel: ObservableObject {
     }
 
     public var canStartRouteSession: Bool {
-        mfiSigner != nil
-            && !snapshot.isRunning
+        guard isInjectionReady else { return false }
+        return !snapshot.isRunning
             && !isPlanningRoute
             && plannedRoutePoints.count >= 2
             && plannedRouteDistanceMeters >= 1.0
+    }
+
+    /// True when the currently selected backend has its required prerequisites.
+    public var isInjectionReady: Bool {
+        switch injectionBackend {
+        case .mfiAccessory:
+            return mfiSigner != nil
+        case .systemSimulation:
+            return SystemSimulationSession.isAvailable
+        }
+    }
+
+    public var isSystemSimulationAvailable: Bool {
+        SystemSimulationSession.isAvailable
     }
 
     public var currentLiveCoordinateSummary: TargetLocation {
@@ -1921,7 +1940,7 @@ public final class RelocViewModel: ObservableObject {
     // MARK: - Session Readiness
 
     public var canStartSession: Bool {
-        mfiSigner != nil && !snapshot.isRunning
+        isInjectionReady && !snapshot.isRunning
     }
 
     // MARK: - Location Injection Session
@@ -2027,13 +2046,17 @@ public final class RelocViewModel: ObservableObject {
         durationOverrideSeconds: TimeInterval? = nil
     ) {
         guard !snapshot.isRunning else { return }
-        guard let mfiSigner else {
-            alertMessage = L10n.tr("error.mfi_unavailable")
-            isRouteSessionActive = false
-            trajectoryProgress = nil
-            isJoystickSessionActive = false
-            joystickProgress = nil
-            return
+        switch injectionBackend {
+        case .mfiAccessory:
+            guard mfiSigner != nil else {
+                abortSessionStart(L10n.tr("error.mfi_unavailable"))
+                return
+            }
+        case .systemSimulation:
+            guard SystemSimulationSession.isAvailable else {
+                abortSessionStart(L10n.tr("error.simulation_unavailable"))
+                return
+            }
         }
 
         if trajectoryDriver == nil && joystickDriver == nil {
@@ -2077,133 +2100,176 @@ public final class RelocViewModel: ObservableObject {
         keepAlive.prepareForSession()
 
         let sessionID = UUID()
-        let newSession = AccessoryLocationSession(
-            id: sessionID,
-            initialLocation: targetLocation,
-            microJitterEnabled: microJitterEnabled,
-            trajectoryDriver: trajectoryDriver,
-            joystickDriver: joystickDriver,
-            onEvent: { [weak self] event in
-                Task { @MainActor in
-                    guard let self, self.session?.id == sessionID else { return }
-                    self.appendEvent(event)
-                }
-            },
-            onSnapshot: { [weak self] snap in
-                Task { @MainActor in
-                    guard let self, self.session?.id == sessionID else { return }
-                    let stateChanged = self.snapshot.isRunning != snap.isRunning
-                        || self.snapshot.linkReady != snap.linkReady
-                        || self.snapshot.identified != snap.identified
-                        || self.snapshot.authenticated != snap.authenticated
-                        || self.snapshot.activeSentences != snap.activeSentences
-                        || self.snapshot.lastError != snap.lastError
 
-                    if self.isAppInForeground || stateChanged || !self.isAccessoryLocationConfirmed {
-                        self.pendingBackgroundSnapshot = nil
-                        self.snapshot = snap
-                        self.updateInjectionPhase()
-                    } else {
-                        self.pendingBackgroundSnapshot = snap
-                    }
+        let onEvent: @Sendable (ProtocolEvent) -> Void = { [weak self] event in
+            Task { @MainActor in
+                guard let self, self.session?.id == sessionID else { return }
+                self.appendEvent(event)
+            }
+        }
+        let onSnapshot: @Sendable (SessionSnapshot) -> Void = { [weak self] snap in
+            Task { @MainActor in
+                guard let self, self.session?.id == sessionID else { return }
+                let stateChanged = self.snapshot.isRunning != snap.isRunning
+                    || self.snapshot.linkReady != snap.linkReady
+                    || self.snapshot.identified != snap.identified
+                    || self.snapshot.authenticated != snap.authenticated
+                    || self.snapshot.activeSentences != snap.activeSentences
+                    || self.snapshot.lastError != snap.lastError
 
-                    if !snap.isRunning {
-                        self.session = nil
-                        self.pendingBackgroundSnapshot = nil
-                        self.pendingBackgroundTrajectoryProgress = nil
-                        self.pendingBackgroundJoystickProgress = nil
-                        self.isRouteSessionActive = false
-                        self.trajectoryProgress = nil
-                        self.isJoystickSessionActive = false
-                        self.joystickProgress = nil
-                        self.joystickCruiseLocked = false
-                        self.cancelTriggerTasks()
-                        self.keepAlive.stop()
-                        self.coreLocation.setExternalFeedActive(false)
-                        if snap.lastError == nil {
-                            self.store.saveInterruptedSession(nil)
-                            self.interruptedSession = nil
-                        } else {
-                            self.interruptedSession = self.store.loadInterruptedSession()
-                        }
-                        if !self.isRestoringRealLocation {
-                            self.coreLocation.stop()
-                        }
-                        self.isAccessoryLocationConfirmed = false
-                        self.needsLocationServiceRefresh = false
-                        self.injectionPhase = .idle
-                        if self.isLocationRefreshGuideActive {
-                            self.isLocationRefreshGuideActive = false
-                            LocationRefreshPresenter.shared.finishLocationRefresh(succeeded: false, message: L10n.tr("pip.finish.stopped.message"))
-                        }
-                    }
+                if self.isAppInForeground || stateChanged || !self.isAccessoryLocationConfirmed {
+                    self.pendingBackgroundSnapshot = nil
+                    self.snapshot = snap
+                    self.updateInjectionPhase()
+                } else {
+                    self.pendingBackgroundSnapshot = snap
                 }
-            },
-            onTrajectoryProgress: { [weak self] progress in
-                Task { @MainActor in
-                    guard let self, self.session?.id == sessionID else { return }
-                    let importantTransition = self.trajectoryProgress?.isCompleted != progress.isCompleted
-                        || self.trajectoryProgress?.isWaitingForStartLock != progress.isWaitingForStartLock
-                        || self.trajectoryProgress?.lapCount != progress.lapCount
-                        || self.trajectoryProgress?.isPaused != progress.isPaused
-                        || self.trajectoryProgress?.isBriefStopping != progress.isBriefStopping
-                    if self.isAppInForeground || importantTransition {
-                        self.pendingBackgroundTrajectoryProgress = nil
-                        self.trajectoryProgress = progress
+
+                if !snap.isRunning {
+                    self.session = nil
+                    self.pendingBackgroundSnapshot = nil
+                    self.pendingBackgroundTrajectoryProgress = nil
+                    self.pendingBackgroundJoystickProgress = nil
+                    self.isRouteSessionActive = false
+                    self.trajectoryProgress = nil
+                    self.isJoystickSessionActive = false
+                    self.joystickProgress = nil
+                    self.joystickCruiseLocked = false
+                    self.cancelTriggerTasks()
+                    self.keepAlive.stop()
+                    self.coreLocation.setExternalFeedActive(false)
+                    if snap.lastError == nil {
+                        self.store.saveInterruptedSession(nil)
+                        self.interruptedSession = nil
                     } else {
-                        self.pendingBackgroundTrajectoryProgress = progress
+                        self.interruptedSession = self.store.loadInterruptedSession()
                     }
-                }
-            },
-            onJoystickProgress: { [weak self] progress in
-                Task { @MainActor in
-                    guard let self, self.session?.id == sessionID else { return }
-                    let importantTransition = self.joystickProgress?.isWaitingForStartLock != progress.isWaitingForStartLock
-                        || self.joystickProgress?.isCruiseLocked != progress.isCruiseLocked
-                        || self.joystickProgress?.isMoving != progress.isMoving
-                    if self.isAppInForeground || importantTransition {
-                        self.pendingBackgroundJoystickProgress = nil
-                        self.joystickProgress = progress
-                    } else {
-                        self.pendingBackgroundJoystickProgress = progress
+                    if !self.isRestoringRealLocation {
+                        self.coreLocation.stop()
                     }
-                }
-            },
-            onAuthenticated: { [weak self] in
-                Task { @MainActor in
-                    guard let self, self.session?.id == sessionID else { return }
-                    self.handleSessionAuthenticated()
-                }
-            },
-            onLocationRequested: { [weak self] in
-                Task { @MainActor in
-                    guard let self, self.session?.id == sessionID else { return }
-                    self.handleLocationSubscribed()
-                }
-            },
-            onLocationStopped: { [weak self] in
-                Task { @MainActor in
-                    guard let self, self.session?.id == sessionID else { return }
-                    self.handleLocationStoppedBySystem()
-                }
-            },
-            onSubscriptionRestarted: { [weak self] in
-                Task { @MainActor in
-                    guard let self, self.session?.id == sessionID else { return }
-                    self.keepAlive.refreshAfterLocationToggle()
-                }
-            },
-            onReconnecting: { [weak self] in
-                Task { @MainActor in
-                    guard let self, self.session?.id == sessionID else { return }
-                    self.keepAlive.beginTransientBackgroundBridge(reason: "Reloc.Reconnect")
+                    self.isAccessoryLocationConfirmed = false
+                    self.needsLocationServiceRefresh = false
+                    self.injectionPhase = .idle
+                    if self.isLocationRefreshGuideActive {
+                        self.isLocationRefreshGuideActive = false
+                        LocationRefreshPresenter.shared.finishLocationRefresh(succeeded: false, message: L10n.tr("pip.finish.stopped.message"))
+                    }
                 }
             }
-        )
+        }
+        let onTrajectoryProgress: @Sendable (TrajectoryProgress) -> Void = { [weak self] progress in
+            Task { @MainActor in
+                guard let self, self.session?.id == sessionID else { return }
+                let importantTransition = self.trajectoryProgress?.isCompleted != progress.isCompleted
+                    || self.trajectoryProgress?.isWaitingForStartLock != progress.isWaitingForStartLock
+                    || self.trajectoryProgress?.lapCount != progress.lapCount
+                    || self.trajectoryProgress?.isPaused != progress.isPaused
+                    || self.trajectoryProgress?.isBriefStopping != progress.isBriefStopping
+                if self.isAppInForeground || importantTransition {
+                    self.pendingBackgroundTrajectoryProgress = nil
+                    self.trajectoryProgress = progress
+                } else {
+                    self.pendingBackgroundTrajectoryProgress = progress
+                }
+            }
+        }
+        let onJoystickProgress: @Sendable (JoystickProgress) -> Void = { [weak self] progress in
+            Task { @MainActor in
+                guard let self, self.session?.id == sessionID else { return }
+                let importantTransition = self.joystickProgress?.isWaitingForStartLock != progress.isWaitingForStartLock
+                    || self.joystickProgress?.isCruiseLocked != progress.isCruiseLocked
+                    || self.joystickProgress?.isMoving != progress.isMoving
+                if self.isAppInForeground || importantTransition {
+                    self.pendingBackgroundJoystickProgress = nil
+                    self.joystickProgress = progress
+                } else {
+                    self.pendingBackgroundJoystickProgress = progress
+                }
+            }
+        }
+        let onAuthenticated: @Sendable () -> Void = { [weak self] in
+            Task { @MainActor in
+                guard let self, self.session?.id == sessionID else { return }
+                self.handleSessionAuthenticated()
+            }
+        }
+        let onLocationRequested: @Sendable () -> Void = { [weak self] in
+            Task { @MainActor in
+                guard let self, self.session?.id == sessionID else { return }
+                self.handleLocationSubscribed()
+            }
+        }
+        let onLocationStopped: @Sendable () -> Void = { [weak self] in
+            Task { @MainActor in
+                guard let self, self.session?.id == sessionID else { return }
+                self.handleLocationStoppedBySystem()
+            }
+        }
+        let onSubscriptionRestarted: @Sendable () -> Void = { [weak self] in
+            Task { @MainActor in
+                guard let self, self.session?.id == sessionID else { return }
+                self.keepAlive.refreshAfterLocationToggle()
+            }
+        }
+        let onReconnecting: @Sendable () -> Void = { [weak self] in
+            Task { @MainActor in
+                guard let self, self.session?.id == sessionID else { return }
+                self.keepAlive.beginTransientBackgroundBridge(reason: "Reloc.Reconnect")
+            }
+        }
+
+        let newSession: any LocationInjectionSession
+        if injectionBackend == .systemSimulation {
+            newSession = SystemSimulationSession(
+                id: sessionID,
+                initialLocation: targetLocation,
+                microJitterEnabled: microJitterEnabled,
+                trajectoryDriver: trajectoryDriver,
+                joystickDriver: joystickDriver,
+                onEvent: onEvent,
+                onSnapshot: onSnapshot,
+                onTrajectoryProgress: onTrajectoryProgress,
+                onJoystickProgress: onJoystickProgress
+            )
+        } else {
+            newSession = AccessoryLocationSession(
+                id: sessionID,
+                initialLocation: targetLocation,
+                microJitterEnabled: microJitterEnabled,
+                trajectoryDriver: trajectoryDriver,
+                joystickDriver: joystickDriver,
+                onEvent: onEvent,
+                onSnapshot: onSnapshot,
+                onTrajectoryProgress: onTrajectoryProgress,
+                onJoystickProgress: onJoystickProgress,
+                onAuthenticated: onAuthenticated,
+                onLocationRequested: onLocationRequested,
+                onLocationStopped: onLocationStopped,
+                onSubscriptionRestarted: onSubscriptionRestarted,
+                onReconnecting: onReconnecting
+            )
+        }
         newSession.setFallbackRealLocation(lastKnownRealLocation)
         self.session = newSession
         snapshot.isRunning = true
+        if injectionBackend == .systemSimulation {
+            coreLocation.setExternalFeedActive(true)
+            keepAlive.activateLocationSubscription(forceRestart: true)
+        }
         newSession.start(configuration: config, mfiSigner: mfiSigner)
+    }
+
+    private func abortSessionStart(_ message: String) {
+        alertMessage = message
+        isRouteSessionActive = false
+        trajectoryProgress = nil
+        pendingBackgroundTrajectoryProgress = nil
+        isJoystickSessionActive = false
+        joystickProgress = nil
+        joystickCruiseLocked = false
+        pendingBackgroundJoystickProgress = nil
+        isAccessoryLocationConfirmed = false
+        injectionPhase = .idle
     }
 
     public func stopAndRestore() {
@@ -2234,6 +2300,24 @@ public final class RelocViewModel: ObservableObject {
         }
         store.saveInterruptedSession(nil)
         interruptedSession = nil
+        if injectionBackend == .systemSimulation {
+            isRestoringRealLocation = false
+            needsRestoreLocationRefresh = false
+            realLocationRestoredNotice = false
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 800_000_000)
+                guard let self, !self.snapshot.isRunning else { return }
+                self.coreLocation.requestAndStart()
+                self.appendEvent(ProtocolEvent(
+                    name: "real_location_recovery_started",
+                    detail: "{\"event\":\"real_location_recovery_started\"}"
+                ))
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                guard !self.snapshot.isRunning, !self.isRestoringRealLocation else { return }
+                self.coreLocation.stop()
+            }
+            return
+        }
         beginRealLocationRecovery()
     }
 
@@ -2342,6 +2426,7 @@ public final class RelocViewModel: ObservableObject {
     }
 
     public func launchOneTapRestoreRefresh(skipAutoSettingsJump: Bool = false) {
+        guard injectionBackend == .mfiAccessory else { return }
         restoreTask?.cancel()
         restoreTask = nil
         refreshCountdownTask?.cancel()
@@ -2573,7 +2658,7 @@ public final class RelocViewModel: ObservableObject {
     }
 
     private func evaluateCoreLocationConfirmation(_ telemetry: LiveLocationTelemetry?) {
-        if let telemetry, telemetry.isProducedByAccessory == false {
+        if injectionBackend == .mfiAccessory, let telemetry, telemetry.isProducedByAccessory == false {
             let real = TargetLocation(latitude: telemetry.latitude, longitude: telemetry.longitude, altitude: telemetry.altitude)
             lastKnownRealLocation = real
             session?.setFallbackRealLocation(real)
@@ -2634,6 +2719,10 @@ public final class RelocViewModel: ObservableObject {
                 isAccessoryLocationConfirmed = false
                 resetDeadReckoningTracker()
             }
+            return
+        }
+        if injectionBackend == .systemSimulation {
+            evaluateSystemSimulationConfirmation(telemetry)
             return
         }
         if coreLocation.isReducedAccuracy && !loggedReducedAccuracyForSession {
@@ -2787,9 +2876,46 @@ public final class RelocViewModel: ObservableObject {
         }
     }
 
+    private func evaluateSystemSimulationConfirmation(_ telemetry: LiveLocationTelemetry) {
+        let expected = session?.currentComparisonLocation() ?? targetLocation
+        let distance = RouteGeometry.distanceMeters(
+            lat1: expected.latitude,
+            lon1: expected.longitude,
+            lat2: telemetry.latitude,
+            lon2: telemetry.longitude
+        )
+        let maxDistance: Double = (isRouteSessionActive || isJoystickSessionActive) ? 80.0 : 200.0
+        let confirmed = telemetry.isSimulatedBySoftware == true && distance <= maxDistance
+        guard confirmed != isAccessoryLocationConfirmed else { return }
+
+        isAccessoryLocationConfirmed = confirmed
+        session?.markCoreLocationConfirmed(confirmed)
+        if confirmed {
+            needsLocationServiceRefresh = false
+            lockWatchdogTask?.cancel()
+            lockWatchdogTask = nil
+            keepAlive.endTransientBackgroundBridge()
+            RelocTheme.hapticSuccess()
+            appendEvent(ProtocolEvent(
+                name: "system_simulation_confirmed",
+                detail: String(format: "{\"event\":\"system_simulation_confirmed\",\"distance_m\":%.1f,\"accuracy_m\":%.1f}", distance, telemetry.horizontalAccuracy)
+            ))
+        } else {
+            appendEvent(ProtocolEvent(
+                name: "system_simulation_lock_lost",
+                detail: String(format: "{\"event\":\"system_simulation_lock_lost\",\"distance_m\":%.1f}", distance)
+            ))
+        }
+        updateInjectionPhase()
+    }
+
     private func updateInjectionPhase() {
         guard snapshot.isRunning else {
             injectionPhase = .idle
+            return
+        }
+        if injectionBackend == .systemSimulation {
+            injectionPhase = isAccessoryLocationConfirmed ? .activeConfirmed : .injectingPendingLock
             return
         }
         if isAccessoryLocationConfirmed {
@@ -2806,6 +2932,7 @@ public final class RelocViewModel: ObservableObject {
     /// Launches a floating PiP countdown guide and jumps straight to iOS Location Services Settings
     /// for a guaranteed 100% cache flush when `locationd` clings to a stale internal GNSS/Wi-Fi fix.
     public func launchOneTapLocationRefresh(skipAutoSettingsJump: Bool = false) {
+        guard injectionBackend == .mfiAccessory else { return }
         guard snapshot.isRunning else { return }
         // Cancel background pulse/watchdog tasks immediately so they never stop CLLocationManager
         // and falsely trigger a 0xFFFC countdown before the user touches Location Services.
@@ -2919,6 +3046,7 @@ public final class RelocViewModel: ObservableObject {
 
     /// Manually triggers a zero-click iAP2 soft-reconnect + fast NMEA burst without leaving Reloc.
     public func retryAutoLock() {
+        guard injectionBackend == .mfiAccessory else { return }
         guard snapshot.isRunning else { return }
         needsLocationServiceRefresh = false
         lastAutoReconnectAt = ProcessInfo.processInfo.systemUptime

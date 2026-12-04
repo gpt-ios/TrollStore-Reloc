@@ -321,7 +321,6 @@
 "pip.finish.stopped.message" = "定位会话已停止";
 
 /* Errors */
-"error.mfi_unavailable" = "内置配件认证组件不可用，请重新安装应用。";
 "error.virtual.no_framework" = "当前系统无法加载虚拟外设接口 CoreAccessories。";
 "error.virtual.no_client" = "当前系统没有兼容的 ACCTransportClient。";
 "error.virtual.incompatible_abi" = "虚拟外设接口不兼容：%@";
@@ -446,3 +445,22 @@
 "intent.start_coord.title" = "指定坐标定位";
 "intent.start_coord.desc" = "按自定义经纬度（支持 WGS-84 与 GCJ-02）启动虚拟外设定位，适合自动化与 NFC 联动。";
 "Locate at (${latitude}, ${longitude})" = "定位到坐标 (${latitude}, ${longitude})";
+"error.mfi_unavailable" = "当前安装包缺少 MFi-v3 凭据，无法开始定位注入。";
+"map.mfi.missing.title" = "缺少 MFi-v3 凭据";
+"map.mfi.missing.detail" = "当前安装包未包含 MFi 证书与私钥，iOS 无法通过虚拟外设鉴权。请将 certificate.p7b 与 identity.pk8 放入 App 的 MFi 目录后重新签名安装。";
+"settings.backend.title" = "定位注入";
+"settings.backend.mfi" = "MFi 外设模式";
+"settings.backend.simulation" = "系统模拟模式";
+"settings.backend.mfi.detail" = "通过虚拟 MFi 外设 + iAP2/NMEA 注入。需要安装包内包含有效的 certificate.p7b 与 identity.pk8。";
+"settings.backend.simulation.detail" = "通过 TrollStore entitlement 调用私有 CLSimulationManager。需要 com.apple.locationd.simulation 与 platform-application 权限。";
+"settings.backend.mfi.available" = "已检测到 MFi 凭据";
+"settings.backend.mfi.unavailable" = "未检测到 MFi 凭据";
+"settings.backend.simulation.available" = "系统模拟权限已生效";
+"settings.backend.simulation.unavailable" = "系统模拟不可用（请用 TrollStore + entitlement 安装）";
+"error.simulation_unavailable" = "系统模拟模式不可用：当前安装包缺少 com.apple.locationd.simulation / platform-application entitlement，或不是通过 TrollStore 安装。";
+"map.simulation.unavailable.title" = "系统模拟不可用";
+"map.simulation.unavailable.detail" = "当前安装包没有 TrollStore 所需的 entitlement。请重新安装 TrollStore 签名版本，或切回 MFi 模式。";
+"map.live.simulation.title" = "系统模拟定位已生效";
+"map.live.simulation.subtitle" = "系统已确认模拟来源（isSimulatedBySoftware = true），可直接切换到其他 App。";
+"map.live.simulation.pending" = "正在注入系统模拟定位…";
+"map.status.simulation.confirmed" = "系统模拟已生效";

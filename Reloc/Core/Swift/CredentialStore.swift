@@ -300,6 +300,7 @@ public final class CredentialStore {
         static let language = L10n.languageDefaultsKey
         static let mapStyle = "reloc.mapStyle"
         static let mapSource = "reloc.mapSource"
+        static let injectionBackend = "reloc.injectionBackend"
         static let favorites = "reloc.favorites"
         static let recents = "reloc.recents"
         static let savedRoutes = "reloc.savedRoutes"
@@ -375,6 +376,11 @@ public final class CredentialStore {
     public var mapSource: MapSource {
         get { defaults.string(forKey: Keys.mapSource).flatMap(MapSource.init) ?? .appleNative }
         set { defaults.set(newValue.rawValue, forKey: Keys.mapSource) }
+    }
+
+    public var injectionBackend: InjectionBackend {
+        get { defaults.string(forKey: Keys.injectionBackend).flatMap(InjectionBackend.init) ?? .systemSimulation }
+        set { defaults.set(newValue.rawValue, forKey: Keys.injectionBackend) }
     }
 
     public var lastTargetLocation: TargetLocation {

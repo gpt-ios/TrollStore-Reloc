@@ -321,7 +321,6 @@
 "pip.finish.stopped.message" = "位置情報セッションを停止しました";
 
 /* Errors */
-"error.mfi_unavailable" = "内蔵のアクセサリ認証コンポーネントを利用できません。アプリを再インストールしてください。";
 "error.virtual.no_framework" = "このiOSバージョンではCoreAccessoriesを読み込めません。";
 "error.virtual.no_client" = "このiOSバージョンでは互換性のあるACCTransportClientが見つかりません。";
 "error.virtual.incompatible_abi" = "仮想アクセサリのインターフェースに互換性がありません：%@";
@@ -446,3 +445,22 @@
 "intent.start_coord.title" = "座標を指定して位置を開始";
 "intent.start_coord.desc" = "指定した緯度・経度（WGS-84 / GCJ-02 対応）で仮想 GPS を開始します。";
 "Locate at (${latitude}, ${longitude})" = "座標 (${latitude}, ${longitude}) に位置を設定";
+"error.mfi_unavailable" = "このビルドには MFi-v3 資格情報がないため、位置情報の注入を開始できません。";
+"map.mfi.missing.title" = "MFi-v3 資格情報がありません";
+"map.mfi.missing.detail" = "このビルドには MFi 証明書と秘密鍵が含まれていないため、iOS は仮想アクセサリを認証できません。certificate.p7b と identity.pk8 を App の MFi フォルダに追加し、再署名してインストールしてください。";
+"settings.backend.title" = "位置情報の注入";
+"settings.backend.mfi" = "MFi アクセサリモード";
+"settings.backend.simulation" = "システムシミュレーションモード";
+"settings.backend.mfi.detail" = "仮想 MFi アクセサリ + iAP2/NMEA で注入します。アプリに有効な certificate.p7b と identity.pk8 が必要です。";
+"settings.backend.simulation.detail" = "TrollStore の entitlement でプライベート CLSimulationManager を呼び出します。com.apple.locationd.simulation と platform-application が必要です。";
+"settings.backend.mfi.available" = "MFi 資格情報を検出済み";
+"settings.backend.mfi.unavailable" = "MFi 資格情報が見つかりません";
+"settings.backend.simulation.available" = "システムシミュレーション権限が有効です";
+"settings.backend.simulation.unavailable" = "システムシミュレーションは利用できません（TrollStore + entitlement でインストールしてください）";
+"error.simulation_unavailable" = "システムシミュレーションモードは利用できません：このビルドには com.apple.locationd.simulation / platform-application entitlement がないか、TrollStore 経由でインストールされていません。";
+"map.simulation.unavailable.title" = "システムシミュレーションは利用できません";
+"map.simulation.unavailable.detail" = "このビルドには TrollStore に必要な entitlement がありません。TrollStore 署名版を再インストールするか、MFi モードに戻してください。";
+"map.live.simulation.title" = "システム位置シミュレーションが有効です";
+"map.live.simulation.subtitle" = "シミュレーション元を確認しました（isSimulatedBySoftware = true）。他のアプリに切り替えられます。";
+"map.live.simulation.pending" = "システム位置シミュレーションを注入中…";
+"map.status.simulation.confirmed" = "システムシミュレーション有効";
