@@ -1,0 +1,66 @@
+name: Publish Reloc v1.0.8 Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download upstream IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          curl -fL --retry 3 \
+            "https://github.com/1194042851/Reloc/releases/download/v1.0.8/Reloc-1.0.8-ios16.4-trollstore.ipa" \
+            -o "dist/Reloc-1.0.8-ios16.4-trollstore.ipa"
+          test -s "dist/Reloc-1.0.8-ios16.4-trollstore.ipa"
+      - name: Package IPA as ZIP and TAR.GZ
+        run: |
+          cd dist
+          zip -9 "Reloc-1.0.8-ios16.4-trollstore.zip" "Reloc-1.0.8-ios16.4-trollstore.ipa"
+          tar -czf "Reloc-1.0.8-ios16.4-trollstore.tar.gz" "Reloc-1.0.8-ios16.4-trollstore.ipa"
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh release create v1.0.8 \
+            "dist/Reloc-1.0.8-ios16.4-trollstore.ipa" \
+            "dist/Reloc-1.0.8-ios16.4-trollstore.zip" \
+            "dist/Reloc-1.0.8-ios16.4-trollstore.tar.gz" \
+            --repo "$REPO" \
+            --title "Reloc 1.0.8" \
+            --notes-file - <<'NOTES'
+          本版本基于 [Reukix/Reloc](https://github.com/Reukix/Reloc) 修改，新增了**完全软件模拟**的定位注入后端。
+
+          ## 优势
+          - **不需要 MFi-v3 凭据**、不需要外接 GPS 配件、不需要电脑保持连接；
+          - 通过 CoreLocation 私有 `CLSimulationManager` 与 `com.apple.locationd.simulation` entitlement，直接把模拟位置注入 `locationd`；
+          - 设置页新增「定位注入」：可在 **系统模拟模式** 与 **MFi 外设模式** 之间切换，默认系统模拟；原 MFi/iAP2 逻辑完整保留；
+          - 轨迹、摇杆、GPX、收藏、快捷指令等原有功能保持不变。
+
+          ## 安装
+          1. 下载 `Reloc-1.0.8-ios16.4-trollstore.ipa`；
+          2. 使用 **TrollStore** 安装（不要用 AltStore / Sideloadly，普通 Apple 签名不会授予系统模拟 entitlement）；
+          3. 打开 App → 设置 → 定位注入，确认「系统模拟权限已生效」；
+          4. 回到地图选点 → 开始定位。
+
+          ## 包信息
+          - 版本：1.0.8 (9)
+          - Bundle ID：`dev.reloc.ios`
+          - 架构：arm64
+          - 最低系统：iOS 16.4
+          - SHA-256：`80eb599e5987f6843946ebddd6ecc6a48798b7dafe8f98f222b9afcd5e352430`
+          - 签名：ldid 伪签名 + TrollStore entitlements（`com.apple.locationd.simulation`、`platform-application` 等）
+
+          ## 前提与限制
+          - 系统模拟模式必须通过 **TrollStore** 安装；MFi 外设模式仍然需要有效的 MFi-v3 凭据。
+          - 依赖私有 API 与伪造 entitlement，Apple 系统更新后可能失效；仅限个人测试设备。
+          - 请勿用于打卡、风控规避等违规用途。
+          - 上游项目已停更；本 Release 为 Fork 的个人测试版本，不提供官方支持。
+          NOTES
